@@ -1,9 +1,7 @@
 #pragma once
-
 #include <cmath>
 
 namespace math {
-
 constexpr float pi = 3.14159265358979323846f;
 
 constexpr float radians(float degrees) {
@@ -12,7 +10,6 @@ constexpr float radians(float degrees) {
 
 struct Mat4 {
 	float e[16] = {};
-
 	float& at(int row, int column) { return e[column * 4 + row]; }
 	float at(int row, int column) const { return e[column * 4 + row]; }
 
@@ -36,8 +33,6 @@ inline Mat4 operator*(const Mat4& a, const Mat4& b) {
 	}
 	return r;
 }
-
-// Аффинные преобразования y = f(x) = Ax + b
 
 inline Mat4 translation(float x, float y, float z) {
 	Mat4 m = Mat4::identity();
@@ -79,14 +74,6 @@ inline Mat4 rotationZ(float angle) {
 	return m;
 }
 
-/* Ортогональная проекция прямоугольника [left,right] x [top,bottom] x [near,far]
- Так как ось Y Вулкана направлена вниз, "top" - это меньшее значение y, а
- "bottom" - большее. Это перевод, за которым следует масштабирование:
-   | 2/(r-l)    0         0        -(r+l)/(r-l) |
-   |   0      2/(b-t)     0        -(b+t)/(b-t) |
-   |   0        0      1/(f-n)       -n/(f-n)   |
-   |   0        0         0              1      |
-*/
 inline Mat4 orthographic(float left, float right, float top, float bottom,
                          float near_plane, float far_plane) {
 	Mat4 m;
@@ -100,12 +87,6 @@ inline Mat4 orthographic(float left, float right, float top, float bottom,
 	return m;
 }
 
-/* Матрица перспективной проекции:
-   | 1/((width / height)*tan(fov/2))      0           0        |
-   |          0           1/tan(fov/2)    0           0        |
-   |          0                 0      f/(f-n)   -f*n/(f-n)    |
-   |          0                 0         1           0        |
-*/
 inline Mat4 perspective(float fov_y, float aspect, float near_plane, float far_plane) {
 	const float t = std::tan(fov_y * 0.5f);
 	Mat4 m;

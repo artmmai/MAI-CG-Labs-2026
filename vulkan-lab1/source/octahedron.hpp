@@ -1,5 +1,4 @@
 #pragma once
-
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -9,8 +8,8 @@ namespace geometry {
 
 struct Mesh {
 	std::vector<std::array<float, 3>> positions;
-	std::vector<uint32_t> triangles; // 3 indices per face
-	std::vector<uint32_t> edges;     // 2 indices per edge 
+	std::vector<uint32_t> triangles;
+	std::vector<uint32_t> edges;
 };
 
 inline Mesh makeOctahedron() {
@@ -29,7 +28,6 @@ inline Mesh makeOctahedron() {
 		return std::sqrt(dx * dx + dy * dy + dz * dz);
 	};
 
-	// Длина ребра октаэдра с единичным радиусом описанной окружности
 	const double edge_length = std::sqrt(2.0);
 	const size_t n = v.size();
 
@@ -57,7 +55,6 @@ inline Mesh makeOctahedron() {
 			if (!connected(i, j)) continue;
 			for (size_t k = j + 1; k < n; ++k) {
 				if (!connected(i, k) || !connected(j, k)) continue;
-
 				const V3 e1 = {v[j][0] - v[i][0], v[j][1] - v[i][1], v[j][2] - v[i][2]};
 				const V3 e2 = {v[k][0] - v[i][0], v[k][1] - v[i][1], v[k][2] - v[i][2]};
 				const V3 normal = {
@@ -74,8 +71,6 @@ inline Mesh makeOctahedron() {
 				                      normal[1] * centroid[1] +
 				                      normal[2] * centroid[2];
 
-				// Против часовой стрелки снаружи <=> нормаль направлена наружу
-				// Мы хотим, чтобы направление шло по часовой стрелке снаружи, поэтому нормаль должна быть направлена внутрь
 				mesh.triangles.push_back(uint32_t(i));
 				if (facing < 0.0) {
 					mesh.triangles.push_back(uint32_t(j));

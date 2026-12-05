@@ -1,5 +1,4 @@
 #include "application.hpp"
-
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -8,32 +7,23 @@
 #include <fstream>
 #include <iostream>
 #include <vector>
-
 #include <imgui.h>
-
 #include "octahedron.hpp"
 #include "math.hpp"
 
 namespace application {
 
 namespace {
-
-// Макеты данных, используемые совместно с шейдерами
-
-// Vertex attributes: location 0 = position, location 1 = colour.
 struct Vertex {
 	float position[3];
 	float color[3];
 };
 
-// Единый блок для каждого объекта. Соответствует "ObjectUniforms` в шейдерах (std140):
 struct ObjectUniforms {
 	float mvp[16];
 	float tint[4];
 };
 static_assert(sizeof(ObjectUniforms) == 80, "ObjectUniforms must match the std140 layout");
-
-// Описание сцены
 
 constexpr uint32_t max_objects = 4;
 
@@ -50,27 +40,23 @@ const char* const trajectory_names[] = {
 };
 
 struct SceneObject {
-	// Параметры аффинного преобразования
 	float position[3] = {0.0f, 0.0f, 4.5f};
 	float rotation_deg[3] = {0.0f, 0.0f, 0.0f};
 	float scale[3] = {1.0f, 1.0f, 1.0f};
 
-	// Оттенок, умноженный на цвета каждой вершины
 	float tint[3] = {1.0f, 1.0f, 1.0f};
-
-	// Анимация по траектории
 	bool animated = true;
 	int trajectory = trajectory_trefoil;
-	float radius = 1.2f;     // размер траектории в плоскости XY
-	float depth = 0.8f;      // размер траектории вдоль Z
-	float spin_deg = 40.0f;  // скорость самоповорота, градусы в секунду анимации
-	float phase = 0.0f;      // смещение по времени, чтобы объекты не перемещались синхронно
+	float radius = 1.2f;
+	float depth = 0.8f;
+	float spin_deg = 40.0f;
+	float phase = 0.0f;
 };
 
 struct Projection {
 	bool perspective = true;
-	float fov_deg = 60.0f;      // vertical FOV
-	float ortho_height = 5.0f;  // высота видимого поля для орфографического режима
+	float fov_deg = 60.0f;
+	float ortho_height = 5.0f;
 	float near_plane = 0.1f;
 	float far_plane = 100.0f;
 };
@@ -93,7 +79,7 @@ SceneObject makeDefaultObject(uint32_t index) {
 
 	switch (index) {
 	case 0:
-		break; // defaults: centre, trefoil knot
+		break;
 	case 1:
 		o.position[0] = -2.6f; o.position[1] = -0.6f; o.position[2] = 6.0f;
 		o.tint[0] = 1.0f; o.tint[1] = 0.65f; o.tint[2] = 0.4f;
@@ -122,20 +108,20 @@ SceneObject makeDefaultObject(uint32_t index) {
 struct Buffer {
 	VkBuffer buffer = VK_NULL_HANDLE;
 	VmaAllocation allocation = VK_NULL_HANDLE;
-	void* mapped = nullptr; // постоянно отображаемый указатель хоста
+	void* mapped = nullptr;
 };
 
 Buffer vertex_buffer;
-Buffer index_buffer;      // треугольники (грани)
-Buffer edge_index_buffer; // список линий (ребер)
+Buffer index_buffer;
+Buffer edge_index_buffer;
 uint32_t index_count = 0;
 uint32_t edge_index_count = 0;
 
-std::array<Buffer, max_objects> uniform_buffers; // по одному на объект
+std::array<Buffer, max_objects> uniform_buffers;
 
 VkDescriptorSetLayout descriptor_set_layout = VK_NULL_HANDLE;
 VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
-std::array<VkDescriptorSet, max_objects> descriptor_sets{}; // по одному на объект
+std::array<VkDescriptorSet, max_objects> descriptor_sets{};
 
 VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
 VkPipeline pipeline_faces = VK_NULL_HANDLE;
@@ -286,8 +272,8 @@ bool createPipeline(const char* vertex_path, const char* fragment_path,
 	const VkPipelineRasterizationStateCreateInfo raster_state = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
 		.polygonMode = VK_POLYGON_MODE_FILL,
-		.cullMode = VK_CULL_MODE_BACK_BIT,          // back-face culling
-		.frontFace = VK_FRONT_FACE_CLOCKWISE,       // вращение по часовой стрелке
+		.cullMode = VK_CULL_MODE_BACK_BIT,
+		.frontFace = VK_FRONT_FACE_CLOCKWISE,
 		.lineWidth = 1.0f,
 	};
 
@@ -344,6 +330,7 @@ bool createPipeline(const char* vertex_path, const char* fragment_path,
 
 	const VkResult result = vkCreateGraphicsPipelines(context.device, VK_NULL_HANDLE, 1,
 	                                                  &pipeline_info, nullptr, &out);
+
 	vkDestroyShaderModule(context.device, vertex_shader, nullptr);
 	vkDestroyShaderModule(context.device, fragment_shader, nullptr);
 
@@ -367,8 +354,6 @@ void destroyResources() {
 	vkDestroyPipeline(context.device, pipeline_edges, nullptr);
 	vkDestroyPipeline(context.device, pipeline_faces, nullptr);
 	vkDestroyPipelineLayout(context.device, pipeline_layout, nullptr);
-
-	// Уничтожение пула также освобождает все выделенные из него наборы дескрипторов
 	vkDestroyDescriptorPool(context.device, descriptor_pool, nullptr);
 	vkDestroyDescriptorSetLayout(context.device, descriptor_set_layout, nullptr);
 
@@ -386,7 +371,6 @@ void destroyResources() {
 	descriptor_sets.fill(VK_NULL_HANDLE);
 }
 
-// Анимация / матрицы
 void trajectoryOffset(const SceneObject& o, float t, float out[3]) {
 	switch (o.trajectory) {
 	case trajectory_circle:
@@ -408,7 +392,6 @@ void trajectoryOffset(const SceneObject& o, float t, float out[3]) {
 	}
 }
 
-// model = Translation * (animated spin) * (user rotation) * Scale
 math::Mat4 makeModelMatrix(const SceneObject& o, double time) {
 	float offset[3] = {0.0f, 0.0f, 0.0f};
 	math::Mat4 spin = math::Mat4::identity();
@@ -434,7 +417,6 @@ math::Mat4 makeModelMatrix(const SceneObject& o, double time) {
 	return translate * spin * rotate * scale;
 }
 
-// Переключаемая проекция. Камера устанавливается в начале координат и смотрит вдоль +Z.
 math::Mat4 makeProjectionMatrix(float aspect) {
 	if (projection.perspective) {
 		return math::perspective(math::radians(projection.fov_deg), aspect,
@@ -443,12 +425,10 @@ math::Mat4 makeProjectionMatrix(float aspect) {
 
 	const float half_height = 0.5f * projection.ortho_height;
 	const float half_width = half_height * aspect;
-	// Vulkan: Y указывает вниз, так что "top" имеет отрицательный знак.
 	return math::orthographic(-half_width, half_width, -half_height, half_height,
 	                          projection.near_plane, projection.far_plane);
 }
 
-// UI
 void drawUI() {
 	ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSize(ImVec2(380.0f, 640.0f), ImGuiCond_FirstUseEver);
@@ -456,7 +436,6 @@ void drawUI() {
 
 	ImGui::Text("%.1f FPS", double(ImGui::GetIO().Framerate));
 
-	// Проекция
 	if (ImGui::CollapsingHeader("Projection", ImGuiTreeNodeFlags_DefaultOpen)) {
 		if (ImGui::RadioButton("Perspective", projection.perspective)) {
 			projection.perspective = true;
@@ -476,7 +455,6 @@ void drawUI() {
 		ImGui::SliderFloat("Far", &projection.far_plane, 10.0f, 200.0f, "%.0f");
 	}
 
-	// Элементы управления анимацией
 	if (ImGui::CollapsingHeader("Animation", ImGuiTreeNodeFlags_DefaultOpen)) {
 		if (ImGui::Button(animation_playing ? "Pause" : "Play")) {
 			animation_playing = !animation_playing;
@@ -488,7 +466,6 @@ void drawUI() {
 		ImGui::SliderFloat("Speed", &animation_speed, 0.0f, 5.0f, "%.2fx");
 	}
 
-	// Несколько объектов, каждый из которых имеет свой собственный набор дескрипторов
 	if (ImGui::CollapsingHeader("Scene", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::SliderInt("Objects", &object_count, 1, int(max_objects));
 		if (object_count < 1) object_count = 1;
@@ -507,7 +484,6 @@ void drawUI() {
 	ImGui::Separator();
 	ImGui::Text("Object #%d", selected_object);
 
-	// position / rotation / scale
 	if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::DragFloat3("Position (Y down)", o.position, 0.02f);
 		ImGui::DragFloat3("Rotation (deg)", o.rotation_deg, 0.5f);
@@ -523,13 +499,11 @@ void drawUI() {
 		}
 	}
 
-	// colour 
 	if (ImGui::CollapsingHeader("Colour", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::ColorEdit3("Tint", o.tint);
 		ImGui::TextDisabled("Tint is multiplied by the per-vertex colour");
 	}
 
-	// параметры траектории 
 	if (ImGui::CollapsingHeader("Trajectory", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::Checkbox("Animate this object", &o.animated);
 		ImGui::Combo("Type", &o.trajectory, trajectory_names,
@@ -545,8 +519,6 @@ void drawUI() {
 
 } // namespace
 
-
-// Application interface
 bool initialize() {
 	auto& context = graphics::internal::context;
 
@@ -554,7 +526,6 @@ bool initialize() {
 		objects[i] = makeDefaultObject(i);
 	}
 
-	// Geometry: vertex buffer + index buffers
 	const geometry::Mesh mesh = geometry::makeOctahedron();
 
 	std::vector<Vertex> vertices(mesh.positions.size());
@@ -585,7 +556,6 @@ bool initialize() {
 		return false;
 	}
 
-	//  Uniform buffers: one per object 
 	for (Buffer& b : uniform_buffers) {
 		if (!createMappedBuffer(sizeof(ObjectUniforms), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, b)) {
 			destroyResources();
@@ -593,7 +563,6 @@ bool initialize() {
 		}
 	}
 
-	// Descriptor set layout: binding 0 = uniform buffer
 	const VkDescriptorSetLayoutBinding descriptor_set_bindings[] = {
 		{
 			.binding = 0,
@@ -629,8 +598,6 @@ bool initialize() {
 		return false;
 	}
 
-    // Максимальное количество наборов дескрипторов, которые можно выделить из пула
-	//  Descriptor pool: N descriptors per set * S sets
 	const VkDescriptorPoolSize descriptor_pool_sizes[] = {
 		{
 			.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
@@ -652,7 +619,6 @@ bool initialize() {
 		return false;
 	}
 
-	// Allocate one descriptor set per object (all of the same layout)
 	std::array<VkDescriptorSetLayout, max_objects> set_layouts;
 	set_layouts.fill(descriptor_set_layout);
 
@@ -670,7 +636,6 @@ bool initialize() {
 		return false;
 	}
 
-	// Bind every uniform buffer to its own descriptor set
 	std::array<VkDescriptorBufferInfo, max_objects> buffer_infos;
 	std::array<VkWriteDescriptorSet, max_objects> writes;
 
@@ -694,7 +659,6 @@ bool initialize() {
 
 	vkUpdateDescriptorSets(context.device, uint32_t(writes.size()), writes.data(), 0, nullptr);
 
-	//  Pipelines: filled triangles + edges (line list) 
 	if (!createPipeline("shaders/object.vert.spv", "shaders/object.frag.spv",
 	                    VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, pipeline_faces) ||
 	    !createPipeline("shaders/edge.vert.spv", "shaders/edge.frag.spv",
@@ -714,7 +678,6 @@ void shutdown() {
 }
 
 void update(double time) {
-    // Время с разницей. Сжато, чтобы при длительной остановке (перетаскивание окна, точка останова) объекты не телепортировались.
 	double dt = previous_time < 0.0 ? 0.0 : time - previous_time;
 	previous_time = time;
 	if (dt > 0.1) dt = 0.1;
@@ -734,7 +697,6 @@ void update(double time) {
 
 	const math::Mat4 proj = makeProjectionMatrix(aspect);
 
-    // Камера зафиксирована в исходной точке (матрица просмотра = идентификация), поэтому MVP = P * M.
 	for (int i = 0; i < object_count; ++i) {
 		const SceneObject& o = objects[size_t(i)];
 		const math::Mat4 mvp = proj * makeModelMatrix(o, animation_time);
@@ -751,8 +713,6 @@ void update(double time) {
 void render(const graphics::internal::FrameData& fd) {
 	auto& context = graphics::internal::context;
 
-    // Завершено выделение предыдущего кадра, графический процессор обработал его с помощью
-    // однородных буферов: их можно безопасно обновлять.
 	for (int i = 0; i < object_count; ++i) {
 		uploadToBuffer(uniform_buffers[size_t(i)], &object_uniforms[size_t(i)], sizeof(ObjectUniforms));
 	}
@@ -799,7 +759,6 @@ void render(const graphics::internal::FrameData& fd) {
 	const VkDeviceSize vertex_buffer_offset = 0;
 	vkCmdBindVertexBuffers(fd.command_buffer, 0, 1, &vertex_buffer.buffer, &vertex_buffer_offset);
 
-	// Заполнение граней. Та же геометрия, но для каждого объекта задан другой дескриптор
 	vkCmdBindPipeline(fd.command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_faces);
 	vkCmdSetViewport(fd.command_buffer, 0, 1, &viewport);
 	vkCmdSetScissor(fd.command_buffer, 0, 1, &scissor);
