@@ -1,0 +1,26 @@
+#version 450 core
+
+layout(location = 0) in vec3 in_position;
+
+layout(std140, set = 0, binding = 0) uniform SceneUniforms {
+	mat4 view_projection;
+	mat4 light_view_projection;
+	vec3 camera_position;
+	uint point_light_count;
+	vec3 directional_light_direction;
+	uint spot_light_count;
+	vec3 directional_light_color;
+	vec3 ambient_light;
+} scene_uniforms;
+
+layout(std140, set = 1, binding = 0) uniform ModelUniforms {
+	mat4 model;
+	mat4 normal_matrix;
+	vec4 albedo;
+	vec4 specular;
+	vec4 texture_params;
+} model_uniforms;
+
+void main() {
+	gl_Position = scene_uniforms.view_projection * model_uniforms.model * vec4(in_position, 1.0);
+}
